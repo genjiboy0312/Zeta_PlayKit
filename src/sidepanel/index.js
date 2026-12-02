@@ -55,6 +55,10 @@ function card({ name, mark, tone = '', actions = [] }) {
 }
 
 function showView(view) {
+  const navBottom = get('views').getBoundingClientRect().bottom;
+  const contentTop = get('view-content').getBoundingClientRect().top;
+  if (contentTop < navBottom) window.scrollBy(0, contentTop - navBottom - 8);
+
   for (const name of ['party', 'inventory', 'notes']) {
     const selected = name === view;
     get(`${name}-tab`).setAttribute('aria-pressed', String(selected));
@@ -96,7 +100,7 @@ function renderRecords(state, canEdit) {
         ownerSelect.value = entry.id;
         showView('inventory');
         renderData();
-        ownerSelect.focus();
+        ownerSelect.focus({ preventScroll: true });
       }],
       ...(canEdit ? [
         ['수정', () => editor.open(roomId, 'companion.edit', { entry })],
@@ -133,7 +137,9 @@ function renderData() {
   get('mode-picker').hidden = roomId === null && !demo;
   get('data-mode-field').hidden = roomId === null;
   get('data-mode').value = useLive ? 'live' : 'demo';
-  get('data-badge').textContent = useLive ? '채팅방 데이터' : '더미 데이터';
+  const badge = get('data-badge');
+  badge.textContent = useLive ? '채팅방 데이터' : '더미 데이터';
+  badge.dataset.mode = useLive ? 'live' : 'demo';
   get('replay').hidden = useLive;
   get('add-companion').hidden = !canEdit;
   get('add-item').hidden = !canEdit;
@@ -229,15 +235,21 @@ function renderCandidates() {
   const section = get('candidates');
   const render = roomId !== null && !preferDemo;
   section.hidden = !render;
-  if (!render) return;
+  const shortcut = get('candidate-shortcut');
+  if (!render) {
+    shortcut.hidden = true;
+    return;
+  }
 
   const decided = new Set(liveState?.decidedCandidateIds ?? []);
   const pending = liveState && !roomError ? (sceneCandidates ?? []).filter(({ id }) => !decided.has(id)) : [];
+  shortcut.hidden = pending.length === 0;
   const status = candidateError || (candidateProbeFailed ? '변경 후보를 읽지 못했습니다.' : '') || (!sceneCandidates ? '채팅 화면을 확인하는 중입니다.'
     : pending.length ? '' : '현재 화면에서 확인할 새 후보가 없습니다.');
   const signature = JSON.stringify([roomId, status, pending]);
   if (signature === candidateRender) return;
   candidateRender = signature;
+  shortcut.textContent = `변경 후보 ${pending.length}`;
   get('candidate-status').textContent = status;
   get('candidate-list').replaceChildren(...pending.map((entry) => {
     const summary = entry.recipient ? `${entry.name} → ${entry.recipient}` : entry.name;

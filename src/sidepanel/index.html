@@ -10,33 +10,72 @@
   <body>
     <main class="panel">
       <header class="masthead">
-        <span class="mark" aria-hidden="true"><span></span></span>
-        <h1>Zeta <strong>PlayKit</strong></h1>
+        <span class="mark" aria-hidden="true"></span>
+        <h1>Zeta PlayKit</h1>
         <span id="data-badge" class="badge">더미 데이터</span>
       </header>
 
-      <details class="connection" id="connection" data-state="checking">
-        <summary id="connection-status">제타 채팅방 확인 중</summary>
-        <dl id="connection-details"></dl>
-      </details>
+      <div class="connection-row">
+        <details class="connection" id="connection" data-state="checking">
+          <summary id="connection-status">제타 채팅방 확인 중</summary>
+          <dl id="connection-details"></dl>
+        </details>
+        <a id="candidate-shortcut" href="#candidates" hidden></a>
+      </div>
 
       <div class="mode" id="mode-picker" hidden>
-        <label class="field" id="data-mode-field" for="data-mode">데이터 <select id="data-mode">
-          <option value="live">현재 채팅방</option>
-          <option value="demo">더미 시나리오</option>
-        </select></label>
+        <div class="mode-controls">
+          <label class="field" id="data-mode-field" for="data-mode"><span class="visually-hidden">데이터</span><select id="data-mode">
+            <option value="live">현재 채팅방</option>
+            <option value="demo">더미 시나리오</option>
+          </select></label>
+          <button id="open-registration" class="registration-launch" type="button" hidden><span aria-hidden="true">+</span> 플레이어 등록</button>
+        </div>
         <p id="room-feedback" role="status" hidden></p>
-        <button id="open-registration" class="registration-launch" type="button" hidden><span class="registration-icon" aria-hidden="true">+</span>플레이어 등록<span class="registration-arrow" aria-hidden="true">›</span></button>
         <p id="registration-status" class="candidate-status" role="status" hidden></p>
       </div>
 
-      <section id="candidates" class="candidate-section" aria-labelledby="candidate-title" hidden>
-        <h2 id="candidate-title">대화에서 찾은 변경 후보</h2>
+      <nav id="views" class="views" aria-label="PlayKit 보기">
+        <button id="party-tab" type="button" aria-controls="party-view" aria-pressed="true">동료 <span id="party-count"></span></button>
+        <button id="inventory-tab" type="button" aria-controls="inventory-view" aria-pressed="false">인벤토리</button>
+        <button id="notes-tab" type="button" aria-controls="notes-view" aria-pressed="false">메모</button>
+      </nav>
+
+      <div id="view-content">
+        <section id="party-view" class="record-view" aria-labelledby="party-tab">
+          <div class="section-heading record-heading">
+            <h2>동료 목록</h2>
+            <button id="add-companion" type="button" class="small-button accent-action" hidden>동료 추가</button>
+          </div>
+          <ul id="party-list" class="cards"></ul>
+          <p id="party-empty" class="empty" hidden>등록된 동료가 없습니다.</p>
+        </section>
+
+        <section id="inventory-view" class="record-view" aria-labelledby="inventory-tab" hidden>
+          <div class="section-heading record-heading inventory-heading">
+            <h2>인벤토리</h2>
+            <label class="owner-filter" for="owner"><span class="visually-hidden">소유자</span><select id="owner"></select></label>
+            <button id="add-item" type="button" class="small-button accent-action" hidden>아이템 추가</button>
+          </div>
+          <ul id="item-list" class="cards"></ul>
+          <p id="inventory-empty" class="empty" hidden>이 소유자의 아이템이 없습니다.</p>
+        </section>
+
+        <section id="notes-view" class="record-view" aria-labelledby="notes-tab" hidden>
+          <div class="section-heading record-heading"><h2>메모 목록</h2></div>
+          <ul id="note-list" class="cards"></ul>
+          <p id="note-empty" class="empty">제타 채팅방을 열면 메모를 저장할 수 있습니다.</p>
+          <button id="add-note" type="button" class="small-button accent-action" hidden>메모 추가</button>
+        </section>
+      </div>
+
+      <section id="candidates" class="support-section" aria-labelledby="candidate-title" tabindex="-1" hidden>
+        <div class="section-heading"><h2 id="candidate-title">대화에서 찾은 변경 후보</h2></div>
         <p id="candidate-status" class="candidate-status" role="status"></p>
         <ul id="candidate-list" class="cards"></ul>
       </section>
 
-      <section id="chat-undo" class="candidate-section" aria-labelledby="chat-undo-title" hidden>
+      <section id="chat-undo" class="support-section" aria-labelledby="chat-undo-title" hidden>
         <div class="section-heading">
           <h2 id="chat-undo-title">최근 대화 반영</h2>
           <button id="undo-chat-change" class="small-button" type="button">되돌리기</button>
@@ -45,47 +84,18 @@
         <p id="chat-undo-status" class="candidate-status" role="status"></p>
       </section>
 
-      <nav class="views" aria-label="PlayKit 보기">
-        <button id="party-tab" type="button" aria-controls="party-view" aria-pressed="true">동료 <span id="party-count"></span></button>
-        <button id="inventory-tab" type="button" aria-controls="inventory-view" aria-pressed="false">인벤토리</button>
-        <button id="notes-tab" type="button" aria-controls="notes-view" aria-pressed="false">메모</button>
-      </nav>
-
-      <section id="party-view" aria-labelledby="party-tab">
+      <section id="replay" class="support-section" aria-labelledby="replay-title">
         <div class="section-heading">
-          <h2>동료 목록</h2>
-          <button id="add-companion" type="button" class="small-button" hidden>동료 추가</button>
-        </div>
-        <ul id="party-list" class="cards"></ul>
-        <p id="party-empty" class="empty" hidden>등록된 동료가 없습니다.</p>
-      </section>
-
-      <section id="inventory-view" aria-labelledby="inventory-tab" hidden>
-        <div class="section-heading owner-heading">
-          <label class="field" for="owner">소유자 <select id="owner"></select></label>
-          <button id="add-item" type="button" class="small-button" hidden>아이템 추가</button>
-        </div>
-        <ul id="item-list" class="cards"></ul>
-        <p id="inventory-empty" class="empty" hidden>이 소유자의 아이템이 없습니다.</p>
-      </section>
-
-      <section id="notes-view" aria-labelledby="notes-tab" hidden>
-        <h2>메모 목록</h2>
-        <ul id="note-list" class="cards"></ul>
-        <p id="note-empty" class="empty">제타 채팅방을 열면 메모를 저장할 수 있습니다.</p>
-        <button id="add-note" type="button" class="small-button" hidden>메모 추가</button>
-      </section>
-
-      <section id="replay" class="replay" aria-labelledby="replay-title">
-        <h2 id="replay-title">시나리오 재생</h2>
-        <label class="field" for="scenario">장면 <select id="scenario" disabled></select></label>
-        <div class="replay-scene" aria-live="polite" aria-atomic="true">
+          <h2 id="replay-title">시나리오 재생</h2>
           <p id="turn-progress" class="progress"></p>
+        </div>
+        <label class="field scenario-field" for="scenario"><span class="visually-hidden">장면</span><select id="scenario" disabled></select></label>
+        <div class="replay-scene" aria-live="polite" aria-atomic="true">
           <p id="turn-text">더미 대화를 불러오는 중입니다.</p>
         </div>
-        <div class="replay-actions">
+        <div class="action-bar replay-actions">
           <button id="reset-turns" type="button" disabled>처음으로</button>
-          <button id="next-turn" type="button" disabled>다음 장면 <span aria-hidden="true">→</span></button>
+          <button id="next-turn" class="primary-action" type="button" disabled>다음 장면 <span aria-hidden="true">→</span></button>
         </div>
       </section>
 
@@ -97,16 +107,16 @@
           <label class="note-field" for="note-body">내용</label>
           <textarea id="note-body" rows="7" maxlength="10000"></textarea>
           <p id="note-error" class="editor-error" role="alert"></p>
-          <div id="note-actions" class="replay-actions">
-            <button id="note-delete" type="button" hidden>삭제</button>
+          <div id="note-actions" class="action-bar">
+            <button id="note-delete" class="leading-action danger-text" type="button" hidden>삭제</button>
             <button id="note-cancel" type="button">취소</button>
-            <button id="note-save" type="submit">저장</button>
+            <button id="note-save" class="primary-action" type="submit">저장</button>
           </div>
           <div id="note-delete-confirmation" hidden>
             <p id="note-delete-message" class="editor-note" role="status"></p>
-            <div class="replay-actions">
+            <div class="action-bar">
               <button id="note-keep" type="button">메모 유지</button>
-              <button id="note-remove" type="button">삭제 확인</button>
+              <button id="note-remove" class="primary-action danger-action" type="button">삭제 확인</button>
             </div>
           </div>
         </form>
@@ -123,9 +133,9 @@
           <label id="edit-owner-field" class="field" for="edit-owner">받는 소유자 <select id="edit-owner"></select></label>
           <p id="edit-help" class="editor-note"></p>
           <p id="edit-error" class="editor-error" role="alert"></p>
-          <div class="replay-actions">
+          <div class="action-bar">
             <button id="edit-cancel" type="button">취소</button>
-            <button id="edit-submit" type="submit">저장</button>
+            <button id="edit-submit" class="primary-action" type="submit">저장</button>
           </div>
         </form>
       </dialog>
@@ -146,10 +156,10 @@
             <ul id="registration-preview-list" class="cards"></ul>
           </div>
           <p id="registration-error" class="editor-error" role="alert"></p>
-          <div class="replay-actions">
+          <div class="action-bar">
             <button id="registration-cancel" type="button">취소</button>
             <button id="registration-back" type="button" hidden>입력 수정</button>
-            <button id="registration-submit" type="submit">미리보기</button>
+            <button id="registration-submit" class="primary-action" type="submit">미리보기</button>
           </div>
         </form>
       </dialog>

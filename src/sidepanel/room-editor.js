@@ -90,6 +90,7 @@ export function createRoomEditor(save) {
 
       get('title').textContent = candidateLabels[entry.type];
       get('submit').textContent = '이 내용 반영';
+      get('submit').classList.remove('danger-action');
       get('help').textContent = '대화에서 찾은 내용입니다. 이름·수량·소유자를 확인하고 필요한 경우 수정해 주세요.';
       get('error').textContent = '';
       dialog.showModal();
@@ -121,6 +122,7 @@ export function createRoomEditor(save) {
 
       get('title').textContent = titles[type];
       get('submit').textContent = deleting ? '삭제' : use ? '사용' : move ? '이전' : '저장';
+      get('submit').classList.toggle('danger-action', deleting);
       get('help').textContent = deleting ? `${entry.name} 기록을 삭제하시겠습니까?`
         : itemData ? '수량을 비워 두면 미확인으로 기록합니다.'
         : move && entry.quantity === null ? '수량이 미확인인 아이템을 전부 이전합니다.' : '';
