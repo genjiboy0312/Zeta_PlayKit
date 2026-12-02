@@ -129,6 +129,11 @@ test('notes persist for older rooms, preserve multiline text, and reject stale e
   await assert.rejects(store.change(roomA, { type: 'note.edit', id: entry.id, title: entry.title, body: '이전 편집', previous: entry }), /바뀌었습니다/);
   await assert.rejects(store.change(roomA, { type: 'note.add', title: ' ', body: '' }), /제목/);
   const reopened = createRoomStore(storage, newId);
-  assert.deepEqual((await reopened.read(roomA)).notes, [{ ...entry, body: '지도 확인' }]);
+  const updated = { ...entry, body: '지도 확인' };
+  assert.deepEqual((await reopened.read(roomA)).notes, [updated]);
   assert.deepEqual((await reopened.read(roomB)).notes ?? [], []);
+  await assert.rejects(reopened.change(roomA, { type: 'note.delete', id: entry.id, previous: entry }), /바뀌었습니다/);
+  await reopened.change(roomA, { type: 'note.add', title: '다음 계획', body: '' });
+  await reopened.change(roomA, { type: 'note.delete', id: entry.id, previous: updated });
+  assert.deepEqual((await reopened.read(roomA)).notes, [{ id: '2', title: '다음 계획', body: '' }]);
 });

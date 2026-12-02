@@ -154,15 +154,46 @@ const noteBody = get('note-body');
 let noteDraft;
 let noteSaving = false;
 
+function confirmNoteDeletion(confirming) {
+  get('note-actions').hidden = confirming;
+  get('note-delete-confirmation').hidden = !confirming;
+  noteTitle.readOnly = confirming;
+  noteBody.readOnly = confirming;
+  get('note-error').textContent = '';
+  if (confirming) {
+    get('note-delete-message').textContent = `‘${noteDraft.entry.title}’ 메모를 삭제하시겠습니까?`;
+    get('note-keep').focus();
+  }
+}
+
 function openNote(entry) {
   if (!roomId || !liveState || preferDemo || roomError || noteSaving || noteDialog.open) return;
   noteDraft = { room: roomId, entry };
   noteTitle.value = entry?.title ?? '';
   noteBody.value = entry?.body ?? '';
-  get('note-error').textContent = '';
+  confirmNoteDeletion(false);
+  get('note-delete').hidden = !entry;
   get('note-heading').textContent = entry ? '메모 수정' : '메모 추가';
   noteDialog.showModal();
   noteTitle.focus();
+}
+
+async function saveNote(action) {
+  if (!noteDraft || noteSaving) return;
+  const { room, entry } = noteDraft;
+  noteSaving = true;
+  const buttons = ['note-save', 'note-cancel', 'note-delete', 'note-keep', 'note-remove'].map(get);
+  buttons.forEach((button) => { button.disabled = true; });
+  get('note-error').textContent = '';
+  try {
+    await saveVerifiedChange(room, { ...action, id: entry?.id, previous: entry });
+    noteDialog.close();
+  } catch (error) {
+    get('note-error').textContent = error.message;
+  } finally {
+    noteSaving = false;
+    buttons.forEach((button) => { button.disabled = false; });
+  }
 }
 
 function renderNotes(state, editable) {
@@ -472,30 +503,19 @@ get('inventory-tab').addEventListener('click', () => showView('inventory'));
 get('notes-tab').addEventListener('click', () => showView('notes'));
 get('add-note').addEventListener('click', () => openNote());
 get('note-cancel').addEventListener('click', () => noteDialog.close());
+get('note-delete').addEventListener('click', () => confirmNoteDeletion(true));
+get('note-keep').addEventListener('click', () => {
+  confirmNoteDeletion(false);
+  get('note-delete').focus();
+});
+get('note-remove').addEventListener('click', () => saveNote({ type: 'note.delete' }));
 noteDialog.addEventListener('cancel', (event) => {
   if (noteSaving) event.preventDefault();
 });
-get('note-form').addEventListener('submit', async (event) => {
+get('note-form').addEventListener('submit', (event) => {
   event.preventDefault();
-  if (!noteDraft || noteSaving) return;
-  const { room, entry } = noteDraft;
-  noteSaving = true;
-  get('note-save').disabled = true;
-  get('note-cancel').disabled = true;
-  get('note-error').textContent = '';
-  try {
-    await saveVerifiedChange(room, {
-      type: entry ? 'note.edit' : 'note.add', id: entry?.id,
-      title: noteTitle.value, body: noteBody.value, previous: entry,
-    });
-    noteDialog.close();
-  } catch (error) {
-    get('note-error').textContent = error.message;
-  } finally {
-    noteSaving = false;
-    get('note-save').disabled = false;
-    get('note-cancel').disabled = false;
-  }
+  if (!get('note-delete-confirmation').hidden) return;
+  saveNote({ type: noteDraft?.entry ? 'note.edit' : 'note.add', title: noteTitle.value, body: noteBody.value });
 });
 get('data-mode').addEventListener('change', (event) => {
   preferDemo = event.target.value === 'demo';

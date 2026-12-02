@@ -48,21 +48,24 @@ export function applyRoomAction(previous, action, newId) {
 
   switch (action.type) {
     case 'note.add':
-    case 'note.edit': {
+    case 'note.edit':
+    case 'note.delete': {
+      const notes = state.notes ??= [];
+      const adding = action.type === 'note.add';
+      const note = notes.find(({ id }) => id === action.id);
+      if (!adding && !note) throw new Error('메모를 찾을 수 없습니다.');
+      if (!adding && (note.title !== action.previous?.title || note.body !== action.previous?.body)) {
+        throw new Error('이 메모가 바뀌었습니다. 메모를 다시 열어 확인해 주세요.');
+      }
+      if (action.type === 'note.delete') {
+        notes.splice(notes.indexOf(note), 1);
+        break;
+      }
       const title = typeof action.title === 'string' ? action.title.trim() : '';
       if (!title || title.length > 80) throw new Error('메모 제목을 1~80자로 입력해 주세요.');
       if (typeof action.body !== 'string' || action.body.length > 10000) throw new Error('메모 내용은 10,000자까지 입력할 수 있습니다.');
-      const notes = state.notes ??= [];
-      if (action.type === 'note.add') {
-        notes.push({ id: newId(), title, body: action.body });
-        break;
-      }
-      const note = notes.find(({ id }) => id === action.id);
-      if (!note) throw new Error('메모를 찾을 수 없습니다.');
-      if (note.title !== action.previous?.title || note.body !== action.previous?.body) {
-        throw new Error('이 메모가 바뀌었습니다. 메모를 다시 열어 확인해 주세요.');
-      }
-      Object.assign(note, { title, body: action.body });
+      if (adding) notes.push({ id: newId(), title, body: action.body });
+      else Object.assign(note, { title, body: action.body });
       break;
     }
     case 'companion.add':

@@ -176,6 +176,9 @@ select, input, textarea { width: 100%; min-width: 0; padding: 7px; border: 1px s
 .replay-actions button:last-child { border-color: #526344; background: #2a3423; color: var(--accent); font-weight: 700; }
 .replay-actions button:hover:not(:disabled) { border-color: var(--accent); }
 
+#note-remove { color: #f4b2a7; border-color: #885048; background: #352521; }
+#note-remove:hover:not(:disabled) { border-color: #f4b2a7; }
+
 dialog {
   width: min(calc(100% - 20px), 320px);
   padding: 14px;
