@@ -21,11 +21,13 @@
       </details>
 
       <div class="mode" id="mode-picker" hidden>
-        <label class="field" for="data-mode">데이터 <select id="data-mode">
+        <label class="field" id="data-mode-field" for="data-mode">데이터 <select id="data-mode">
           <option value="live">현재 채팅방</option>
           <option value="demo">더미 시나리오</option>
         </select></label>
         <p id="room-feedback" role="status" hidden></p>
+        <button id="open-registration" class="registration-launch" type="button" hidden><span class="registration-icon" aria-hidden="true">+</span>플레이어 등록<span class="registration-arrow" aria-hidden="true">›</span></button>
+        <p id="registration-status" class="candidate-status" role="status" hidden></p>
       </div>
 
       <section id="candidates" class="candidate-section" aria-labelledby="candidate-title" hidden>
@@ -96,6 +98,52 @@
           </div>
         </form>
       </dialog>
+
+      <dialog id="registration-dialog" aria-labelledby="registration-title">
+        <form id="registration-form" novalidate>
+          <h2 id="registration-title">플레이어 등록</h2>
+          <div id="registration-inputs">
+            <p class="editor-note">동료와 소지품을 입력하세요. 수량을 모르면 비워 두세요.</p>
+            <div class="section-heading"><h3>동료</h3><button type="button" class="small-button" data-add-row="companion">동료 줄 추가</button></div>
+            <div id="registration-companions" class="registration-rows"></div>
+            <div class="section-heading"><h3>아이템</h3><button type="button" class="small-button" data-add-row="item">아이템 줄 추가</button></div>
+            <div id="registration-items" class="registration-rows"></div>
+          </div>
+          <div id="registration-preview" hidden>
+            <h3>미리보기</h3>
+            <p class="editor-note">이미 있는 항목은 유지합니다. 수정할 항목만 선택하세요.</p>
+            <ul id="registration-preview-list" class="cards"></ul>
+          </div>
+          <p id="registration-error" class="editor-error" role="alert"></p>
+          <div class="replay-actions">
+            <button id="registration-cancel" type="button">취소</button>
+            <button id="registration-back" type="button" hidden>입력 수정</button>
+            <button id="registration-submit" type="submit">미리보기</button>
+          </div>
+        </form>
+      </dialog>
+
+      <template id="registration-companion-row">
+        <fieldset class="registration-row">
+          <legend></legend>
+          <label class="field">이름 <input data-name maxlength="80"></label>
+          <label class="field">상태 <select data-active>
+            <option value="active">동행 중</option><option value="left">이탈</option>
+          </select></label>
+          <p class="editor-error" data-row-error></p>
+          <button type="button" class="small-button" data-remove-row>줄 삭제</button>
+        </fieldset>
+      </template>
+      <template id="registration-item-row">
+        <fieldset class="registration-row">
+          <legend></legend>
+          <label class="field">이름 <input data-name maxlength="80"></label>
+          <label class="field">소유자 <select data-owner></select></label>
+          <label class="field">수량 <input data-quantity inputmode="numeric"></label>
+          <p class="editor-error" data-row-error></p>
+          <button type="button" class="small-button" data-remove-row>줄 삭제</button>
+        </fieldset>
+      </template>
     </main>
   </body>
 </html>

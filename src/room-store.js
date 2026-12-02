@@ -1,5 +1,6 @@
 import { applyRoomAction, emptyRoom, storageKey } from './room-state.js';
 import { decideCandidate } from './room-candidates.js';
+import { applyRegistration } from './room-registration.js';
 
 export function createRoomStore(storage, newId) {
   const pending = new Map();
@@ -20,7 +21,8 @@ export function createRoomStore(storage, newId) {
       const operation = (pending.get(key) ?? Promise.resolve()).catch(() => {}).then(async () => {
         const state = await load(key);
         const decide = action.type === 'candidate.apply' || action.type === 'candidate.dismiss' || action.type === 'candidate.undo';
-        const updated = decide ? decideCandidate(state, action, newId) : applyRoomAction(state, action, newId);
+        const apply = decide ? decideCandidate : action.type === 'room.register' ? applyRegistration : applyRoomAction;
+        const updated = apply(state, action, newId);
         if (updated !== state) await storage.set({ [key]: updated });
       });
       pending.set(key, operation);

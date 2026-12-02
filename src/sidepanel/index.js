@@ -1,6 +1,8 @@
-import { buildDemoState } from './demo-state.js';
+import { buildDemoState, demoRegistrationState } from './demo-state.js';
 import { candidateLabels, createRoomEditor } from './room-editor.js';
+import { createRegistrationEditor } from './registration-editor.js';
 import { PLAYER, storageKey } from '../room-state.js';
+import { applyRegistration } from '../room-registration.js';
 
 const get = (id) => document.getElementById(id);
 const scenarioSelect = get('scenario');
@@ -10,6 +12,7 @@ const nextButton = get('next-turn');
 const connection = get('connection');
 let demo;
 let turnIndex = 0;
+let demoRegistration;
 let roomId = null;
 let liveState;
 let roomError = '';
@@ -22,6 +25,7 @@ let candidateRender = '';
 let sourceReview;
 let undoFeedback = '';
 let undoPending = false;
+let registrationFeedback = '';
 
 function element(tag, className, text = '') {
   const node = document.createElement(tag);
@@ -61,13 +65,21 @@ function showView(view) {
 function renderReplay() {
   get('turn-progress').textContent = `${turnIndex + 1} / ${demo.turns.length}`;
   get('turn-text').textContent = demo.turns[turnIndex].messages.at(-1).text;
-  resetButton.disabled = turnIndex === 0;
+  resetButton.disabled = turnIndex === 0 && !demoRegistration;
   nextButton.disabled = turnIndex === demo.turns.length - 1;
+}
+
+function liveMode() {
+  return roomId !== null && !preferDemo;
+}
+
+function currentDemoState() {
+  return demo && buildDemoState(demo.turns.slice(0, turnIndex + 1), demoRegistration);
 }
 
 function listOwners(state) {
   return [{ value: PLAYER, label: '플레이어' }, ...state.companions.map(({ id, name, active }) => ({
-    value: id ?? name,
+    value: id,
     label: active ? name : `${name} (이탈)`,
   }))];
 }
@@ -90,7 +102,7 @@ function renderRecords(state, canEdit) {
   const previousOwner = ownerSelect.value;
   ownerSelect.replaceChildren(...owners.map(({ label, value }) => new Option(label, value)));
   if (owners.some(({ value }) => value === previousOwner)) ownerSelect.value = previousOwner;
-  const items = state?.items.filter((item) => (item.ownerId ?? item.owner) === ownerSelect.value) ?? [];
+  const items = state?.items.filter((item) => item.ownerId === ownerSelect.value) ?? [];
   const destinations = owners.filter(({ value }) => value !== ownerSelect.value);
   get('item-list').replaceChildren(...items.map((entry) => {
     const actions = [];
@@ -106,19 +118,23 @@ function renderRecords(state, canEdit) {
 }
 
 function renderData() {
-  const useLive = roomId !== null && !preferDemo;
+  const useLive = liveMode();
   const canEdit = useLive && !!liveState && !roomError;
+  const canRegister = useLive ? canEdit : !!demo;
   const feedback = get('room-feedback');
-  get('mode-picker').hidden = roomId === null;
+  get('mode-picker').hidden = roomId === null && !demo;
+  get('data-mode-field').hidden = roomId === null;
   get('data-mode').value = useLive ? 'live' : 'demo';
   get('data-badge').textContent = useLive ? '채팅방 데이터' : '더미 데이터';
   get('replay').hidden = useLive;
   get('add-companion').hidden = !canEdit;
   get('add-item').hidden = !canEdit;
+  get('open-registration').hidden = !canRegister;
+  get('registration-status').hidden = !canRegister || !registrationFeedback;
+  get('registration-status').textContent = registrationFeedback;
   feedback.textContent = roomError || '채팅방 기록을 불러오는 중입니다.';
   feedback.hidden = !useLive || (!!liveState && !roomError);
-  const demoState = demo && !useLive ? buildDemoState(demo.turns.slice(0, turnIndex + 1)) : undefined;
-  renderRecords(useLive ? liveState : demoState, canEdit);
+  renderRecords(useLive ? liveState : currentDemoState(), canEdit);
   renderCandidates();
   renderUndo();
 }
@@ -186,12 +202,14 @@ async function restoreRoom(targetRoom) {
 function selectRoom(nextRoom) {
   if (roomId === nextRoom) return;
   editor.close();
+  registration.close();
   roomId = nextRoom;
   liveState = undefined;
   roomError = '';
   sceneCandidates = undefined;
   sourceReview = undefined;
   undoFeedback = '';
+  registrationFeedback = '';
   candidateError = '';
   candidateProbeFailed = false;
   ownerSelect.value = PLAYER;
@@ -226,6 +244,24 @@ async function saveVerifiedChange(targetRoom, action) {
 }
 
 const editor = createRoomEditor(saveVerifiedChange);
+const registration = createRegistrationEditor(
+  () => liveMode() ? liveState : currentDemoState(),
+  async (target, action) => {
+    if (liveMode()) {
+      await saveVerifiedChange(target, action);
+      return;
+    }
+    if (target !== demo?.roomId) throw new Error('시나리오가 바뀌었습니다.');
+    const updated = applyRegistration(currentDemoState(), action, () => crypto.randomUUID());
+    demoRegistration = { turnIndex, state: demoRegistrationState(updated) };
+  },
+  (target) => {
+    if (target !== (liveMode() ? roomId : demo?.roomId)) return;
+    registrationFeedback = liveMode() ? '이 채팅방에 등록 내용을 저장했습니다.' : '더미 시나리오에 등록 내용을 반영했습니다.';
+    if (!liveMode()) renderReplay();
+    renderData();
+  },
+);
 const dismissing = new Set();
 
 async function dismissCandidate(candidateId) {
@@ -272,12 +308,16 @@ async function loadDemo() {
   scenarioSelect.addEventListener('change', () => {
     demo = scenarios.find(({ roomId }) => roomId === scenarioSelect.value);
     turnIndex = 0;
+    demoRegistration = undefined;
+    registrationFeedback = '';
     ownerSelect.value = 'player';
     renderReplay();
     renderData();
   });
   resetButton.addEventListener('click', () => {
     turnIndex = 0;
+    demoRegistration = undefined;
+    registrationFeedback = '';
     renderReplay();
     renderData();
   });
@@ -387,18 +427,27 @@ get('party-tab').addEventListener('click', () => showView('party'));
 get('inventory-tab').addEventListener('click', () => showView('inventory'));
 get('data-mode').addEventListener('change', (event) => {
   preferDemo = event.target.value === 'demo';
+  registrationFeedback = '';
   sceneCandidates = undefined;
   sourceReview = undefined;
   undoFeedback = '';
   candidateError = '';
   candidateProbeFailed = false;
   editor.close();
+  registration.close();
   ownerSelect.value = PLAYER;
   renderData();
 });
 ownerSelect.addEventListener('change', renderData);
 get('add-companion').addEventListener('click', () => editor.open(roomId, 'companion.add'));
 get('add-item').addEventListener('click', () => editor.open(roomId, 'item.add', { ownerId: ownerSelect.value }));
+get('open-registration').addEventListener('click', () => {
+  const target = liveMode() ? liveState && !roomError && roomId : demo?.roomId;
+  if (!target) return;
+  registrationFeedback = '';
+  renderData();
+  registration.open(target);
+});
 loadDemo().catch(() => {
   get('turn-text').textContent = '더미 대화를 불러오지 못했습니다. 확장 프로그램을 다시 빌드해 주세요.';
 });

@@ -4,23 +4,41 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import { buildDemoState } from '../src/sidepanel/demo-state.js';
+import { buildDemoState, demoRegistrationState } from '../src/sidepanel/demo-state.js';
+import { applyRegistration, previewRegistration } from '../src/room-registration.js';
 
 const agent = fileURLToPath(new URL('../MyAIAgent/scenario-agent.mjs', import.meta.url));
 const [shelter, concourse, checkpoint] = JSON.parse(execFileSync(process.execPath, [agent, '--json']));
 
 test('demo replays owners, quantity, departures and duplicate messages', () => {
   const { turns } = shelter;
-  assert.deepEqual(buildDemoState(turns.slice(0, 2)).companions, [{ name: '유진', active: true }]);
-  const water = { owner: 'player', name: '생수', quantity: 2 };
-  assert.deepEqual(buildDemoState([...turns.slice(0, 4), turns[3]]).items, [water]);
-  assert.deepEqual(buildDemoState(turns.slice(0, 5)).items, [{ ...water, quantity: 1 }]);
-  assert.deepEqual(buildDemoState(turns), {
+  const visible = (entries) => entries.map(({ id, ...entry }) => entry);
+  assert.deepEqual(visible(buildDemoState(turns.slice(0, 2)).companions), [{ name: '유진', active: true }]);
+  const water = { ownerId: 'player', name: '생수', quantity: 2 };
+  assert.deepEqual(visible(buildDemoState([...turns.slice(0, 4), turns[3]]).items), [water]);
+  assert.deepEqual(visible(buildDemoState(turns.slice(0, 5)).items), [{ ...water, quantity: 1 }]);
+  const final = buildDemoState(turns);
+  assert.deepEqual({ companions: visible(final.companions), items: visible(final.items) }, {
     companions: [{ name: '유진', active: true }, { name: '서하', active: false }],
-    items: [{ owner: '서하', name: '생수', quantity: 1 }, { owner: 'player', name: '붕대', quantity: null }],
+    items: [{ ownerId: 'demo:서하', name: '생수', quantity: 1 }, { ownerId: 'player', name: '붕대', quantity: null }],
   });
   assert.deepEqual(buildDemoState(concourse.turns).items, []);
   assert.deepEqual(buildDemoState(checkpoint.turns), { companions: [], items: [] });
+});
+
+test('demo registration applies after the current turn and keeps player and companion ownership distinct', () => {
+  const turns = shelter.turns.slice(0, 5);
+  const opening = buildDemoState(turns.slice(0, 1));
+  const draft = {
+    companions: [{ name: 'player', active: true }],
+    items: [{ name: '생수', owner: 'player', quantity: 3 }, { name: '생수', owner: 'companion:player', quantity: 7 }],
+  };
+  let nextId = 0;
+  const room = applyRegistration(opening, { draft, expectedVersion: previewRegistration(opening, draft).version, replaceKeys: [] }, () => String(++nextId));
+  const registration = { turnIndex: 0, state: demoRegistrationState(room) };
+  const result = buildDemoState(turns, registration);
+  assert.deepEqual(result.items.map(({ ownerId, quantity }) => [ownerId, quantity]), [['player', 4], ['demo:player', 7]]);
+  assert.deepEqual(buildDemoState(turns).items.map(({ quantity }) => quantity), [1]);
 });
 
 function loadContentScript(file, location, elements) {

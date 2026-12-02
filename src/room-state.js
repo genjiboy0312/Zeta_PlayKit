@@ -11,13 +11,13 @@ export function emptyRoom() {
   return { schemaVersion: 1, companions: [], items: [], decidedCandidateIds: [] };
 }
 
-function readName(value) {
+export function readName(value) {
   const name = typeof value === 'string' ? value.trim() : '';
   if (name.length < 1 || name.length > 80) throw new Error('이름을 1~80자로 입력해 주세요.');
   return name;
 }
 
-function readQuantity(value) {
+export function readQuantity(value) {
   if (!Number.isSafeInteger(value) || value < 1) throw new Error('수량은 1 이상의 정수로 입력해 주세요.');
   return value;
 }
@@ -53,7 +53,7 @@ export function applyRoomAction(previous, action, newId) {
       if (action.type === 'companion.edit' && !companion) throw new Error('동료를 찾을 수 없습니다.');
       if (companions.some((entry) => entry !== companion && entry.name === name)) throw new Error('같은 이름의 동료가 있습니다.');
       if (companion) Object.assign(companion, { name, active: action.active === true });
-      else companions.push({ id: newId(), name, active: true });
+      else companions.push({ id: newId(), name, active: action.active !== false });
       break;
     }
     case 'companion.delete':

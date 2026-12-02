@@ -124,6 +124,24 @@ h2 { margin: 0 0 9px; font-size: 14px; font-weight: 700; }
 .candidate-status:empty { display: none; }
 #candidate-list { max-height: 230px; overflow-y: auto; }
 .mode .field { margin: 0; }
+.registration-launch {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #20241e;
+  font-size: 13px;
+  text-align: start;
+}
+#data-mode-field:not([hidden]) ~ .registration-launch { margin-top: 8px; }
+.registration-launch:hover { border-color: #526344; background: #272f24; }
+.registration-icon { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 6px; background: #2c3727; color: var(--accent); }
+.registration-arrow { margin-inline-start: auto; color: var(--muted); font-size: 17px; }
+.mode #registration-status { margin-top: 6px; }
 #room-feedback { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 9px; }
 .section-heading h2, .section-heading .field { margin: 0; }
@@ -161,6 +179,20 @@ dialog {
   color: inherit;
 }
 dialog::backdrop { background: rgb(0 0 0 / 65%); }
+#registration-dialog h3 { margin: 0; font-size: 13px; }
+.registration-rows { display: grid; gap: 7px; margin-bottom: 12px; }
+.registration-row, .registration-preview-row {
+  min-width: 0;
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.registration-row legend { color: var(--muted); font-size: 12px; }
+.registration-preview-row .editor-note { margin: 3px 0; }
+.registration-choice { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 12px; }
+.registration-choice input { width: auto; }
 .editor-note, .editor-error { margin: 8px 0; font-size: 12px; overflow-wrap: anywhere; }
 .editor-note { color: var(--muted); }
 .editor-error { color: #f4b2a7; }
