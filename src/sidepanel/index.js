@@ -91,10 +91,18 @@ function renderRecords(state, canEdit) {
     name: entry.name,
     mark: entry.active ? '동행 중' : '이탈',
     tone: entry.active ? 'active' : 'inactive',
-    actions: canEdit ? [
-      ['수정', () => editor.open(roomId, 'companion.edit', { entry })],
-      ['삭제', () => editor.open(roomId, 'companion.delete', { entry })],
-    ] : [],
+    actions: [
+      ['소지품 보기', () => {
+        ownerSelect.value = entry.id;
+        showView('inventory');
+        renderData();
+        ownerSelect.focus();
+      }],
+      ...(canEdit ? [
+        ['수정', () => editor.open(roomId, 'companion.edit', { entry })],
+        ['삭제', () => editor.open(roomId, 'companion.delete', { entry })],
+      ] : []),
+    ],
   })));
   get('party-empty').hidden = !state || companions.length > 0;
 
