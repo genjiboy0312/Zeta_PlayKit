@@ -34,6 +34,15 @@
         <ul id="candidate-list" class="cards"></ul>
       </section>
 
+      <section id="chat-undo" class="candidate-section" aria-labelledby="chat-undo-title" hidden>
+        <div class="section-heading">
+          <h2 id="chat-undo-title">최근 대화 반영</h2>
+          <button id="undo-chat-change" class="small-button" type="button">되돌리기</button>
+        </div>
+        <p id="chat-undo-summary" class="editor-note"></p>
+        <p id="chat-undo-status" class="candidate-status" role="status"></p>
+      </section>
+
       <nav class="views" aria-label="PlayKit 보기">
         <button id="party-tab" type="button" aria-controls="party-view" aria-pressed="true">동료 <span id="party-count"></span></button>
         <button id="inventory-tab" type="button" aria-controls="inventory-view" aria-pressed="false">인벤토리</button>

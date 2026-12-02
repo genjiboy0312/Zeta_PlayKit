@@ -35,7 +35,7 @@
       }
 
       if (hasMessage) rowCount += 1;
-      if (!narration.length || !/^message-MESSAGE-[0-9]+-[A-Za-z0-9_-]+$/.test(row.dataset.key)) continue;
+      if (!includeCandidates || !hasMessage || !/^message-MESSAGE-[0-9]+-[A-Za-z0-9_-]+$/.test(row.dataset?.key)) continue;
       const loading = '[data-testid="message-loading"], [data-testid="loading-dots"], [aria-busy="true"]';
       if (content.matches(loading) || content.querySelector(loading)) continue;
       snapshots.set(row.dataset.key, { signature: JSON.stringify(messages), narration: narration.join('\n') });
@@ -44,22 +44,31 @@
     return { counts, rowCount, snapshots };
   }
 
-  async function identifyCandidates(snapshots) {
+  async function digest(value) {
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+    return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function identifyCandidates(snapshots, reviewSourceId) {
     const prior = previousRows;
     previousRows = snapshots;
-    const unique = new Map();
-    for (const [key, { signature, narration }] of snapshots) {
-      if (prior.get(key)?.signature !== signature) continue;
+    const stable = [...snapshots].filter(([key, { signature }]) => prior.get(key)?.signature === signature);
+    const sources = await Promise.all(stable.map(async ([key, { narration }]) => {
+      const unique = new Map();
       for (const change of parsePlayKitChanges(narration)) {
         unique.set(JSON.stringify([key, change]), change);
       }
-    }
-
-    return Promise.all([...unique].slice(-20).map(async ([source, change]) => {
-      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
-      const id = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
-      return { id, ...change };
+      const sourceId = unique.size || reviewSourceId ? await digest(key) : null;
+      const candidates = await Promise.all([...unique].map(async ([source, change]) => {
+        return { id: await digest(source), sourceId, ...change };
+      }));
+      return { sourceId, candidates };
     }));
+    const review = reviewSourceId && sources.find(({ sourceId }) => sourceId === reviewSourceId);
+    return {
+      candidates: sources.flatMap(({ candidates }) => candidates).slice(-20),
+      reviewedSource: review ? { id: review.sourceId, candidateIds: review.candidates.map(({ id }) => id) } : null,
+    };
   }
 
   chrome.runtime.onMessage.addListener((request, sender, reply) => {
@@ -82,8 +91,8 @@
       return;
     }
 
-    identifyCandidates(snapshots).then(
-      (candidates) => reply({ ...scene, candidates }),
+    identifyCandidates(snapshots, request.reviewSourceId).then(
+      (results) => reply({ ...scene, ...results }),
       () => reply({ ...scene, candidates: [], candidateError: true }),
     );
     return true;

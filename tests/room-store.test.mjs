@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { applyRoomAction, emptyRoom } from '../src/room-state.js';
 import { createRoomStore } from '../src/room-store.js';
+import { decideCandidate } from '../src/room-candidates.js';
 
 const roomA = 'aaaaaaaa-0000-0000-0000-000000000001';
 const roomB = 'bbbbbbbb-0000-0000-0000-000000000002';
@@ -90,4 +91,25 @@ test('candidate decisions and state are atomic, compatible with older rooms, and
   await store.change(roomA, dismiss);
   await store.change(roomA, { ...dismiss, type: 'candidate.apply' });
   assert.equal((await store.read(roomA)).items[0].quantity, 1);
+});
+
+test('undo reverts both sides of a candidate transfer and keeps unrelated manual records', () => {
+  const newId = ids();
+  let state = applyRoomAction(emptyRoom(), { type: 'companion.add', name: '서하' }, newId);
+  state = applyRoomAction(state, { type: 'item.add', name: '생수', ownerId: 'player', quantity: 3 }, newId);
+  state = applyRoomAction(state, { type: 'item.add', name: '생수', ownerId: '1', quantity: 1 }, newId);
+  const candidateId = 'a'.repeat(64);
+  const sourceId = 'b'.repeat(64);
+  const candidate = { type: 'candidate.apply', candidateId, sourceId, change: { type: 'item.transfer', name: '생수', recipientId: '1', quantity: 2 } };
+  const applied = decideCandidate(state, candidate, newId);
+  assert.equal(applied.lastCandidateChange.sourceId, sourceId);
+  const unrelated = applyRoomAction(applied, { type: 'item.add', ownerId: 'player', name: '붕대', quantity: 1 }, newId);
+  const reverted = decideCandidate(unrelated, { type: 'candidate.undo', candidateId }, newId);
+  assert.deepEqual(reverted.items, [...state.items, unrelated.items.at(-1)]);
+  assert.equal(reverted.lastCandidateChange, null);
+  assert.equal(decideCandidate(reverted, candidate, newId), reverted);
+
+  const modified = applyRoomAction(applied, { type: 'item.edit', id: '2', name: '생수', quantity: 5 }, newId);
+  assert.throws(() => decideCandidate(modified, { type: 'candidate.undo', candidateId }, newId), /이후에 변경/);
+  assert.equal(modified.items[0].quantity, 5);
 });

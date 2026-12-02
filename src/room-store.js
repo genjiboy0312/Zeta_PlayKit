@@ -19,7 +19,7 @@ export function createRoomStore(storage, newId) {
       const key = storageKey(roomId);
       const operation = (pending.get(key) ?? Promise.resolve()).catch(() => {}).then(async () => {
         const state = await load(key);
-        const decide = action.type === 'candidate.apply' || action.type === 'candidate.dismiss';
+        const decide = action.type === 'candidate.apply' || action.type === 'candidate.dismiss' || action.type === 'candidate.undo';
         const updated = decide ? decideCandidate(state, action, newId) : applyRoomAction(state, action, newId);
         if (updated !== state) await storage.set({ [key]: updated });
       });

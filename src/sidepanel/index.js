@@ -19,6 +19,9 @@ let sceneCandidates;
 let candidateError = '';
 let candidateProbeFailed = false;
 let candidateRender = '';
+let sourceReview;
+let undoFeedback = '';
+let undoPending = false;
 
 function element(tag, className, text = '') {
   const node = document.createElement(tag);
@@ -117,6 +120,19 @@ function renderData() {
   const demoState = demo && !useLive ? buildDemoState(demo.turns.slice(0, turnIndex + 1)) : undefined;
   renderRecords(useLive ? liveState : demoState, canEdit);
   renderCandidates();
+  renderUndo();
+}
+
+function renderUndo() {
+  const entry = liveState?.lastCandidateChange;
+  const section = get('chat-undo');
+  section.hidden = roomId === null || preferDemo || !!roomError || (!entry && !undoFeedback);
+  if (section.hidden) return;
+  get('undo-chat-change').hidden = !entry;
+  get('undo-chat-change').disabled = undoPending;
+  get('chat-undo-summary').textContent = entry ? `${candidateLabels[entry.type]} · ${entry.name}` : '';
+  const changed = entry && sourceReview?.id === entry.sourceId && !sourceReview.candidateIds.includes(entry.candidateId);
+  get('chat-undo-status').textContent = undoFeedback || (changed ? '원본 응답에서 이 변경을 찾을 수 없습니다. 제타에서 대화를 바꾸셨다면 이번 반영을 되돌릴 수 있습니다.' : '제타에서 대화를 되돌렸다면 PlayKit에 반영된 변경도 취소할 수 있습니다.');
 }
 
 function renderCandidates() {
@@ -174,6 +190,8 @@ function selectRoom(nextRoom) {
   liveState = undefined;
   roomError = '';
   sceneCandidates = undefined;
+  sourceReview = undefined;
+  undoFeedback = '';
   candidateError = '';
   candidateProbeFailed = false;
   ownerSelect.value = PLAYER;
@@ -192,14 +210,19 @@ async function saveVerifiedChange(targetRoom, action) {
     const scene = latest.hasScene && await chrome.tabs.sendMessage(tab.id, { type: 'playkit:scene', includeCandidates: true }).catch(() => null);
     const [current, [activeTab]] = await Promise.all([readRoom(), chrome.tabs.query({ active: true, currentWindow: true })]);
     if (current?.roomId !== targetRoom || activeTab?.id !== tab.id) throw new Error('채팅방이 바뀌었습니다.');
-    if (!scene?.candidates?.some(({ id }) => id === action.candidateId)) {
+    const candidate = scene?.candidates?.find(({ id }) => id === action.candidateId);
+    if (!candidate) {
       throw new Error('대화가 바뀌었거나 화면에서 사라졌습니다. 후보를 다시 확인해 주세요.');
     }
+    if (action.type === 'candidate.apply') action = { ...action, sourceId: candidate.sourceId };
     candidateError = '';
   }
 
   await requestStorage('playkit:room-change', targetRoom, action);
-  if (roomId === targetRoom) await restoreRoom(targetRoom);
+  if (roomId === targetRoom) {
+    if (action.type === 'candidate.apply') undoFeedback = '';
+    await restoreRoom(targetRoom);
+  }
 }
 
 const editor = createRoomEditor(saveVerifiedChange);
@@ -220,6 +243,24 @@ async function dismissCandidate(candidateId) {
     renderCandidates();
   }
 }
+
+get('undo-chat-change').addEventListener('click', async () => {
+  const targetRoom = roomId;
+  const candidateId = liveState?.lastCandidateChange?.candidateId;
+  if (!targetRoom || !candidateId || undoPending) return;
+  undoPending = true;
+  undoFeedback = '';
+  renderUndo();
+  try {
+    await saveVerifiedChange(targetRoom, { type: 'candidate.undo', candidateId });
+    if (roomId === targetRoom) undoFeedback = '직전 대화 반영을 되돌렸습니다.';
+  } catch (error) {
+    if (roomId === targetRoom) undoFeedback = error.message;
+  } finally {
+    undoPending = false;
+    renderUndo();
+  }
+});
 
 async function loadDemo() {
   const response = await fetch('../fixtures/scenarios.json');
@@ -278,7 +319,11 @@ async function probeRoom() {
   }
 
   const scene = room.hasScene
-    ? await chrome.tabs.sendMessage(tab.id, { type: 'playkit:scene', includeCandidates: !preferDemo }).catch(() => null)
+    ? await chrome.tabs.sendMessage(tab.id, {
+      type: 'playkit:scene',
+      includeCandidates: !preferDemo,
+      reviewSourceId: roomId === room.roomId ? liveState?.lastCandidateChange?.sourceId : null,
+    }).catch(() => null)
     : null;
   const [current, [activeTab]] = await Promise.all([
     readRoom(),
@@ -290,8 +335,10 @@ async function probeRoom() {
   const details = [['채팅방', room.roomId]];
   if (scene?.status !== 'ready' || !current.hasScene) {
     sceneCandidates = undefined;
+    sourceReview = undefined;
     candidateProbeFailed = false;
     renderCandidates();
+    renderUndo();
     details.push(['안내', '메시지 목록과 입력창을 아직 읽을 수 없습니다.']);
     showConnection('waiting', '채팅방 확인 · 메시지 대기 중', details);
     return;
@@ -305,8 +352,10 @@ async function probeRoom() {
   );
   if (scene.counts.unknown) details.push(['미분류', String(scene.counts.unknown)]);
   sceneCandidates = scene.candidates;
+  sourceReview = scene.reviewedSource;
   candidateProbeFailed = scene.candidateError === true;
   renderCandidates();
+  renderUndo();
   showConnection('ready', '제타 채팅방 연결됨', details);
 }
 
@@ -339,6 +388,8 @@ get('inventory-tab').addEventListener('click', () => showView('inventory'));
 get('data-mode').addEventListener('change', (event) => {
   preferDemo = event.target.value === 'demo';
   sceneCandidates = undefined;
+  sourceReview = undefined;
+  undoFeedback = '';
   candidateError = '';
   candidateProbeFailed = false;
   editor.close();

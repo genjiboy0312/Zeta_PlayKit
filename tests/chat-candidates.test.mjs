@@ -66,12 +66,13 @@ test('scene snapshots skip provisional and inactive narration, and stable IDs su
   });
   runInContext(source('chat-candidates.js'), context);
   runInContext(source('zeta-scene.js'), context);
-  const scan = () => new Promise((reply) => listener({ type: 'playkit:scene', includeCandidates: true }, { id: 'playkit' }, reply));
+  const scan = (reviewSourceId) => new Promise((reply) => listener({ type: 'playkit:scene', includeCandidates: true, reviewSourceId }, { id: 'playkit' }, reply));
   assert.equal((await scan()).candidates.length, 0);
   const confirmed = (await scan()).candidates;
   assert.equal(confirmed.length, 1);
   assert.equal(confirmed[0].quantity, 2);
   assert.match(confirmed[0].id, /^[a-f0-9]{64}$/u);
+  assert.match(confirmed[0].sourceId, /^[a-f0-9]{64}$/u);
   assert.equal(JSON.stringify(confirmed).includes('획득했다'), false);
 
   speech = '다른 말이 렌더링되는 중';
@@ -82,7 +83,12 @@ test('scene snapshots skip provisional and inactive narration, and stable IDs su
   loading = false;
   narrative = '당신은 생수 3개를 획득했다.';
   assert.equal((await scan()).candidates.length, 0);
-  const revised = (await scan()).candidates[0];
+  const review = await scan(confirmed[0].sourceId);
+  const revised = review.candidates[0];
   assert.equal(revised.quantity, 3);
   assert.notEqual(revised.id, confirmed[0].id);
+  assert.equal(revised.sourceId, confirmed[0].sourceId);
+  assert.deepEqual(structuredClone(review.reviewedSource), { id: confirmed[0].sourceId, candidateIds: [revised.id] });
+  loading = true;
+  assert.equal((await scan(confirmed[0].sourceId)).reviewedSource, null);
 });
