@@ -8,7 +8,7 @@ export function storageKey(roomId) {
 }
 
 export function emptyRoom() {
-  return { schemaVersion: 1, companions: [], items: [] };
+  return { schemaVersion: 1, companions: [], items: [], decidedCandidateIds: [] };
 }
 
 function readName(value) {

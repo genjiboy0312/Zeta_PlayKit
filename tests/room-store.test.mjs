@@ -63,3 +63,31 @@ test('same-room writes are ordered, a failed write is recoverable and a fresh st
   assert.deepEqual((await reopened.read(roomB)).companions.map(({ name }) => name), ['다온']);
   assert.throws(() => reopened.read('mock-shelter'), /채팅방/);
 });
+
+test('candidate decisions and state are atomic, compatible with older rooms, and idempotent per room', async () => {
+  const data = { ['room:' + roomA]: { schemaVersion: 1, companions: [], items: [] } };
+  const storage = {
+    async get(key) { return { [key]: structuredClone(data[key]) }; },
+    async set(update) { Object.assign(data, structuredClone(update)); },
+  };
+  const newId = ids();
+  let store = createRoomStore(storage, newId);
+  const candidate = { type: 'candidate.apply', candidateId: '1'.repeat(64), change: { type: 'item.acquire', name: '식수', quantity: 2 } };
+  await Promise.all([store.change(roomA, candidate), store.change(roomA, candidate)]);
+  store = createRoomStore(storage, newId);
+  await store.change(roomA, candidate);
+  assert.equal((await store.read(roomA)).items[0].quantity, 2);
+  await store.change(roomB, candidate);
+  assert.equal((await store.read(roomB)).items[0].quantity, 2);
+
+  const use = { ...candidate, candidateId: '2'.repeat(64), change: { type: 'item.use', name: '식수', quantity: 3 } };
+  await assert.rejects(store.change(roomA, use), /초과/);
+  assert.deepEqual((await store.read(roomA)).decidedCandidateIds, [candidate.candidateId]);
+  await store.change(roomA, { ...use, change: { ...use.change, quantity: 1 } });
+  assert.equal((await store.read(roomA)).items[0].quantity, 1);
+
+  const dismiss = { ...candidate, candidateId: '3'.repeat(64), type: 'candidate.dismiss' };
+  await store.change(roomA, dismiss);
+  await store.change(roomA, { ...dismiss, type: 'candidate.apply' });
+  assert.equal((await store.read(roomA)).items[0].quantity, 1);
+});
