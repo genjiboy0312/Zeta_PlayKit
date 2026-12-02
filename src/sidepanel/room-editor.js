@@ -9,6 +9,15 @@ const titles = {
   'item.delete': '아이템 삭제',
 };
 
+export const candidateLabels = {
+  'companion.join': '동료 합류',
+  'companion.leave': '동료 이탈',
+  'item.acquire': '아이템 획득',
+  'item.lose': '아이템 분실',
+  'item.use': '아이템 사용',
+  'item.transfer': '아이템 이전',
+};
+
 export function createRoomEditor(save) {
   const get = (id) => document.getElementById(`edit-${id}`);
   const dialog = get('dialog');
@@ -37,13 +46,14 @@ export function createRoomEditor(save) {
     if (!status.disabled) action.active = status.value === 'active';
     if (!quantity.disabled) action.quantity = quantity.value === '' ? null : quantity.valueAsNumber;
     if (!owner.disabled) action.ownerId = owner.value;
-
     saving = true;
     get('cancel').disabled = true;
     get('submit').disabled = true;
     get('error').textContent = '';
     try {
-      await save(roomId, action);
+      const { type, candidateId, changeType, name, quantity, ownerId } = action;
+      const change = { type: changeType, name, quantity, recipientId: ownerId };
+      await save(roomId, type === 'candidate.apply' ? { type, candidateId, change } : action);
       dialog.close();
     } catch (error) {
       get('error').textContent = error.message;
@@ -56,6 +66,34 @@ export function createRoomEditor(save) {
 
   return {
     close() { dialog.close(); },
+
+    openCandidate(roomId, entry, owners) {
+      if (saving || dialog.open) return;
+      form.reset();
+      draft = { roomId, type: 'candidate.apply', candidateId: entry.id, changeType: entry.type };
+      const isItem = entry.type.startsWith('item.');
+      const transfer = entry.type === 'item.transfer';
+      field(name, true);
+      field(status, false);
+      field(quantity, isItem);
+      field(owner, transfer);
+      name.required = true;
+      name.value = entry.name;
+      quantity.required = isItem && entry.type !== 'item.acquire';
+      quantity.value = isItem ? (entry.quantity ?? '') : '';
+      quantity.removeAttribute('max');
+      owner.required = transfer;
+      const placeholder = new Option('동료를 선택해 주세요', '');
+      placeholder.disabled = true;
+      owner.replaceChildren(placeholder, ...owners.map(({ label, value }) => new Option(label, value)));
+      owner.value = owners.find(({ name }) => name === entry.recipient)?.value ?? '';
+
+      get('title').textContent = candidateLabels[entry.type];
+      get('submit').textContent = '이 내용 반영';
+      get('help').textContent = '대화에서 찾은 내용입니다. 이름·수량·소유자를 확인하고 필요한 경우 수정해 주세요.';
+      get('error').textContent = '';
+      dialog.showModal();
+    },
 
     open(roomId, type, { entry, ownerId, owners = [] } = {}) {
       if (saving || dialog.open) return;

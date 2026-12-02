@@ -117,7 +117,12 @@ h2 { margin: 0 0 9px; font-size: 14px; font-weight: 700; }
 }
 .card-mark.active { color: var(--accent); }
 .card-mark.inactive { color: #cbc0b8; }
+.card-mark:empty { display: none; }
 .empty { margin: 0; padding: 14px 0; color: var(--muted); }
+.candidate-section { padding-bottom: 13px; border-bottom: 1px solid var(--line); }
+.candidate-status { margin: 0; color: var(--muted); font-size: 12px; }
+.candidate-status:empty { display: none; }
+#candidate-list { max-height: 230px; overflow-y: auto; }
 .mode .field { margin: 0; }
 #room-feedback { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 9px; }

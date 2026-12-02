@@ -1,5 +1,5 @@
 import { buildDemoState } from './demo-state.js';
-import { createRoomEditor } from './room-editor.js';
+import { candidateLabels, createRoomEditor } from './room-editor.js';
 import { PLAYER, storageKey } from '../room-state.js';
 
 const get = (id) => document.getElementById(id);
@@ -15,6 +15,10 @@ let liveState;
 let roomError = '';
 let roomRead = 0;
 let preferDemo = false;
+let sceneCandidates;
+let candidateError = '';
+let candidateProbeFailed = false;
+let candidateRender = '';
 
 function element(tag, className, text = '') {
   const node = document.createElement(tag);
@@ -112,6 +116,35 @@ function renderData() {
   feedback.hidden = !useLive || (!!liveState && !roomError);
   const demoState = demo && !useLive ? buildDemoState(demo.turns.slice(0, turnIndex + 1)) : undefined;
   renderRecords(useLive ? liveState : demoState, canEdit);
+  renderCandidates();
+}
+
+function renderCandidates() {
+  const section = get('candidates');
+  const render = roomId !== null && !preferDemo;
+  section.hidden = !render;
+  if (!render) return;
+
+  const decided = new Set(liveState?.decidedCandidateIds ?? []);
+  const pending = liveState && !roomError ? (sceneCandidates ?? []).filter(({ id }) => !decided.has(id)) : [];
+  const status = candidateError || (candidateProbeFailed ? '변경 후보를 읽지 못했습니다.' : '') || (!sceneCandidates ? '채팅 화면을 확인하는 중입니다.'
+    : pending.length ? '' : '현재 화면에서 확인할 새 후보가 없습니다.');
+  const signature = JSON.stringify([roomId, status, pending]);
+  if (signature === candidateRender) return;
+  candidateRender = signature;
+  get('candidate-status').textContent = status;
+  get('candidate-list').replaceChildren(...pending.map((entry) => {
+    const summary = entry.recipient ? `${entry.name} → ${entry.recipient}` : entry.name;
+    const quantity = entry.quantity === null ? '수량 미확인' : entry.quantity === undefined ? '' : `${entry.quantity}개`;
+    return card({
+      name: `${candidateLabels[entry.type]} · ${summary}`,
+      mark: quantity,
+      actions: [
+        ['확인', () => editor.openCandidate(roomId, entry, liveState.companions.map(({ id, name }) => ({ value: id, label: name, name })))],
+        ['무시', () => dismissCandidate(entry.id)],
+      ],
+    });
+  }));
 }
 
 async function requestStorage(type, targetRoom, action) {
@@ -140,18 +173,53 @@ function selectRoom(nextRoom) {
   roomId = nextRoom;
   liveState = undefined;
   roomError = '';
+  sceneCandidates = undefined;
+  candidateError = '';
+  candidateProbeFailed = false;
   ownerSelect.value = PLAYER;
   renderData();
   if (roomId) restoreRoom(roomId);
 }
 
-const editor = createRoomEditor(async (targetRoom, action) => {
+async function saveVerifiedChange(targetRoom, action) {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const latest = await chrome.tabs.sendMessage(tab.id, { type: 'playkit:room' }, { frameId: 0 }).catch(() => null);
+  const readRoom = () => tab?.id === undefined ? null
+    : chrome.tabs.sendMessage(tab.id, { type: 'playkit:room' }, { frameId: 0 }).catch(() => null);
+  const latest = await readRoom();
   if (roomId !== targetRoom || latest?.roomId !== targetRoom) throw new Error('채팅방이 바뀌었습니다.');
+
+  if (action.type === 'candidate.apply' || action.type === 'candidate.dismiss') {
+    const scene = latest.hasScene && await chrome.tabs.sendMessage(tab.id, { type: 'playkit:scene', includeCandidates: true }).catch(() => null);
+    const [current, [activeTab]] = await Promise.all([readRoom(), chrome.tabs.query({ active: true, currentWindow: true })]);
+    if (current?.roomId !== targetRoom || activeTab?.id !== tab.id) throw new Error('채팅방이 바뀌었습니다.');
+    if (!scene?.candidates?.some(({ id }) => id === action.candidateId)) {
+      throw new Error('대화가 바뀌었거나 화면에서 사라졌습니다. 후보를 다시 확인해 주세요.');
+    }
+    candidateError = '';
+  }
+
   await requestStorage('playkit:room-change', targetRoom, action);
   if (roomId === targetRoom) await restoreRoom(targetRoom);
-});
+}
+
+const editor = createRoomEditor(saveVerifiedChange);
+const dismissing = new Set();
+
+async function dismissCandidate(candidateId) {
+  const targetRoom = roomId;
+  const key = `${targetRoom}:${candidateId}`;
+  if (dismissing.has(key)) return;
+  dismissing.add(key);
+  candidateError = '';
+  try {
+    await saveVerifiedChange(targetRoom, { type: 'candidate.dismiss', candidateId });
+  } catch (error) {
+    if (roomId === targetRoom) candidateError = error.message;
+  } finally {
+    dismissing.delete(key);
+    renderCandidates();
+  }
+}
 
 async function loadDemo() {
   const response = await fetch('../fixtures/scenarios.json');
@@ -210,7 +278,7 @@ async function probeRoom() {
   }
 
   const scene = room.hasScene
-    ? await chrome.tabs.sendMessage(tab.id, { type: 'playkit:scene' }).catch(() => null)
+    ? await chrome.tabs.sendMessage(tab.id, { type: 'playkit:scene', includeCandidates: !preferDemo }).catch(() => null)
     : null;
   const [current, [activeTab]] = await Promise.all([
     readRoom(),
@@ -221,6 +289,9 @@ async function probeRoom() {
 
   const details = [['채팅방', room.roomId]];
   if (scene?.status !== 'ready' || !current.hasScene) {
+    sceneCandidates = undefined;
+    candidateProbeFailed = false;
+    renderCandidates();
     details.push(['안내', '메시지 목록과 입력창을 아직 읽을 수 없습니다.']);
     showConnection('waiting', '채팅방 확인 · 메시지 대기 중', details);
     return;
@@ -233,6 +304,9 @@ async function probeRoom() {
     ['내레이션', String(scene.counts.narration)],
   );
   if (scene.counts.unknown) details.push(['미분류', String(scene.counts.unknown)]);
+  sceneCandidates = scene.candidates;
+  candidateProbeFailed = scene.candidateError === true;
+  renderCandidates();
   showConnection('ready', '제타 채팅방 연결됨', details);
 }
 
@@ -264,6 +338,9 @@ get('party-tab').addEventListener('click', () => showView('party'));
 get('inventory-tab').addEventListener('click', () => showView('inventory'));
 get('data-mode').addEventListener('change', (event) => {
   preferDemo = event.target.value === 'demo';
+  sceneCandidates = undefined;
+  candidateError = '';
+  candidateProbeFailed = false;
   editor.close();
   ownerSelect.value = PLAYER;
   renderData();
