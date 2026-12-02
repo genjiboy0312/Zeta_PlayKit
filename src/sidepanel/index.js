@@ -55,7 +55,7 @@ function card({ name, mark, tone = '', actions = [] }) {
 }
 
 function showView(view) {
-  for (const name of ['party', 'inventory']) {
+  for (const name of ['party', 'inventory', 'notes']) {
     const selected = name === view;
     get(`${name}-tab`).setAttribute('aria-pressed', String(selected));
     get(`${name}-view`).hidden = !selected;
@@ -137,6 +137,41 @@ function renderData() {
   renderRecords(useLive ? liveState : currentDemoState(), canEdit);
   renderCandidates();
   renderUndo();
+  renderNotes(useLive ? liveState : undefined, canEdit);
+}
+
+const noteDialog = get('note-dialog');
+const noteTitle = get('note-title');
+const noteBody = get('note-body');
+let noteDraft;
+let noteSaving = false;
+
+function openNote(entry) {
+  if (!roomId || !liveState || preferDemo || roomError || noteSaving || noteDialog.open) return;
+  noteDraft = { room: roomId, entry };
+  noteTitle.value = entry?.title ?? '';
+  noteBody.value = entry?.body ?? '';
+  get('note-error').textContent = '';
+  get('note-heading').textContent = entry ? '메모 수정' : '메모 추가';
+  noteDialog.showModal();
+  noteTitle.focus();
+}
+
+function renderNotes(state, editable) {
+  const notes = state?.notes ?? [];
+  get('note-list').replaceChildren(...notes.map((entry) => {
+    const row = element('li', 'note-row');
+    const button = element('button', 'note-button', entry.title);
+    button.type = 'button';
+    button.disabled = !editable;
+    button.addEventListener('click', () => openNote(entry));
+    row.append(button);
+    return row;
+  }));
+  const hint = get('note-empty');
+  hint.hidden = notes.length > 0;
+  hint.textContent = state ? '저장한 메모가 없습니다.' : '현재 채팅방에서 메모를 저장할 수 있습니다.';
+  get('add-note').hidden = !editable;
 }
 
 function renderUndo() {
@@ -203,6 +238,7 @@ function selectRoom(nextRoom) {
   if (roomId === nextRoom) return;
   editor.close();
   registration.close();
+  noteDialog.close();
   roomId = nextRoom;
   liveState = undefined;
   roomError = '';
@@ -425,6 +461,34 @@ function startConnectionCheck() {
 
 get('party-tab').addEventListener('click', () => showView('party'));
 get('inventory-tab').addEventListener('click', () => showView('inventory'));
+get('notes-tab').addEventListener('click', () => showView('notes'));
+get('add-note').addEventListener('click', () => openNote());
+get('note-cancel').addEventListener('click', () => noteDialog.close());
+noteDialog.addEventListener('cancel', (event) => {
+  if (noteSaving) event.preventDefault();
+});
+get('note-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!noteDraft || noteSaving) return;
+  const { room, entry } = noteDraft;
+  noteSaving = true;
+  get('note-save').disabled = true;
+  get('note-cancel').disabled = true;
+  get('note-error').textContent = '';
+  try {
+    await saveVerifiedChange(room, {
+      type: entry ? 'note.edit' : 'note.add', id: entry?.id,
+      title: noteTitle.value, body: noteBody.value, previous: entry,
+    });
+    noteDialog.close();
+  } catch (error) {
+    get('note-error').textContent = error.message;
+  } finally {
+    noteSaving = false;
+    get('note-save').disabled = false;
+    get('note-cancel').disabled = false;
+  }
+});
 get('data-mode').addEventListener('change', (event) => {
   preferDemo = event.target.value === 'demo';
   registrationFeedback = '';
@@ -435,6 +499,7 @@ get('data-mode').addEventListener('change', (event) => {
   candidateProbeFailed = false;
   editor.close();
   registration.close();
+  noteDialog.close();
   ownerSelect.value = PLAYER;
   renderData();
 });

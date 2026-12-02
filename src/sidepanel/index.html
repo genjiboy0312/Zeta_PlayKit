@@ -48,6 +48,7 @@
       <nav class="views" aria-label="PlayKit 보기">
         <button id="party-tab" type="button" aria-controls="party-view" aria-pressed="true">동료 <span id="party-count"></span></button>
         <button id="inventory-tab" type="button" aria-controls="inventory-view" aria-pressed="false">인벤토리</button>
+        <button id="notes-tab" type="button" aria-controls="notes-view" aria-pressed="false">메모</button>
       </nav>
 
       <section id="party-view" aria-labelledby="party-tab">
@@ -68,6 +69,13 @@
         <p id="inventory-empty" class="empty" hidden>이 소유자의 아이템이 없습니다.</p>
       </section>
 
+      <section id="notes-view" aria-labelledby="notes-tab" hidden>
+        <h2>메모 목록</h2>
+        <ul id="note-list" class="cards"></ul>
+        <p id="note-empty" class="empty">제타 채팅방을 열면 메모를 저장할 수 있습니다.</p>
+        <button id="add-note" type="button" class="small-button" hidden>메모 추가</button>
+      </section>
+
       <section id="replay" class="replay" aria-labelledby="replay-title">
         <h2 id="replay-title">시나리오 재생</h2>
         <label class="field" for="scenario">장면 <select id="scenario" disabled></select></label>
@@ -80,6 +88,21 @@
           <button id="next-turn" type="button" disabled>다음 장면 <span aria-hidden="true">→</span></button>
         </div>
       </section>
+
+      <dialog id="note-dialog" aria-labelledby="note-heading">
+        <form id="note-form">
+          <h2 id="note-heading">메모</h2>
+          <label class="note-field" for="note-title">제목</label>
+          <input id="note-title" maxlength="80" required>
+          <label class="note-field" for="note-body">내용</label>
+          <textarea id="note-body" rows="7" maxlength="10000"></textarea>
+          <p id="note-error" class="editor-error" role="alert"></p>
+          <div class="replay-actions">
+            <button id="note-cancel" type="button">취소</button>
+            <button id="note-save" type="submit">저장</button>
+          </div>
+        </form>
+      </dialog>
 
       <dialog id="edit-dialog" aria-labelledby="edit-title">
         <form id="edit-form">

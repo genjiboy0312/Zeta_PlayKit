@@ -113,3 +113,22 @@ test('undo reverts both sides of a candidate transfer and keeps unrelated manual
   assert.throws(() => decideCandidate(modified, { type: 'candidate.undo', candidateId }, newId), /이후에 변경/);
   assert.equal(modified.items[0].quantity, 5);
 });
+
+test('notes persist for older rooms, preserve multiline text, and reject stale edits', async () => {
+  const data = { ['room:' + roomA]: { schemaVersion: 1, companions: [], items: [] } };
+  const storage = {
+    async get(key) { return { [key]: structuredClone(data[key]) }; },
+    async set(update) { Object.assign(data, structuredClone(update)); },
+  };
+  const newId = ids();
+  const store = createRoomStore(storage, newId);
+  await store.change(roomA, { type: 'note.add', title: ' 대피소 계획 ', body: '이브와 합류\n보급함 확인' });
+  const [entry] = (await store.read(roomA)).notes;
+  assert.deepEqual(entry, { id: '1', title: '대피소 계획', body: '이브와 합류\n보급함 확인' });
+  await store.change(roomA, { type: 'note.edit', id: entry.id, title: entry.title, body: '지도 확인', previous: entry });
+  await assert.rejects(store.change(roomA, { type: 'note.edit', id: entry.id, title: entry.title, body: '이전 편집', previous: entry }), /바뀌었습니다/);
+  await assert.rejects(store.change(roomA, { type: 'note.add', title: ' ', body: '' }), /제목/);
+  const reopened = createRoomStore(storage, newId);
+  assert.deepEqual((await reopened.read(roomA)).notes, [{ ...entry, body: '지도 확인' }]);
+  assert.deepEqual((await reopened.read(roomB)).notes ?? [], []);
+});

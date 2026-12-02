@@ -11,10 +11,10 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; }
-button, select, input { font: inherit; color: inherit; }
+button, select, input, textarea { font: inherit; color: inherit; }
 button, summary, select { cursor: pointer; }
 button:disabled { cursor: default; opacity: .48; }
-button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible {
+button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -69,7 +69,7 @@ h1 strong { color: var(--accent); font-weight: 750; }
 .reading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .reading dd { margin: 0; color: #f0f1e9; overflow-wrap: anywhere; }
 
-.views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .views button {
   min-height: 41px;
   padding: 6px 3px;
@@ -161,7 +161,13 @@ h2 { margin: 0 0 9px; font-size: 14px; font-weight: 700; }
 
 .replay { padding-top: 14px; border-top: 1px solid var(--line); }
 .field { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; margin: 0 0 10px; color: var(--muted); font-size: 12px; }
-select, input { width: 100%; min-width: 0; padding: 7px; border: 1px solid var(--line); border-radius: 7px; background: #20241e; }
+select, input, textarea { width: 100%; min-width: 0; padding: 7px; border: 1px solid var(--line); border-radius: 7px; background: #20241e; }
+.note-row { min-width: 0; }
+.note-button { width: 100%; min-height: 40px; text-align: start; overflow-wrap: anywhere; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #20241e; }
+.note-button:hover:not(:disabled) { border-color: #526344; }
+#add-note { margin-top: 10px; }
+.note-field { display: block; margin: 9px 0 4px; color: var(--muted); font-size: 12px; }
+#note-body { display: block; resize: vertical; }
 .replay-scene { min-height: 100px; padding: 10px 11px; border-radius: 9px; background: #1b1e1a; }
 .replay-scene p { margin: 0; overflow-wrap: anywhere; }
 .replay-scene .progress { margin-bottom: 5px; color: var(--accent); font-size: 11px; font-variant-numeric: tabular-nums; }
