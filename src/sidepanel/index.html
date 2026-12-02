@@ -12,7 +12,7 @@
       <header class="masthead">
         <span class="mark" aria-hidden="true"><span></span></span>
         <h1>Zeta <strong>PlayKit</strong></h1>
-        <span class="badge">더미 데이터</span>
+        <span id="data-badge" class="badge">더미 데이터</span>
       </header>
 
       <details class="connection" id="connection" data-state="checking">
@@ -20,24 +20,38 @@
         <dl id="connection-details"></dl>
       </details>
 
+      <div class="mode" id="mode-picker" hidden>
+        <label class="field" for="data-mode">데이터 <select id="data-mode">
+          <option value="live">현재 채팅방</option>
+          <option value="demo">더미 시나리오</option>
+        </select></label>
+        <p id="room-feedback" role="status" hidden></p>
+      </div>
+
       <nav class="views" aria-label="PlayKit 보기">
         <button id="party-tab" type="button" aria-controls="party-view" aria-pressed="true">동료 <span id="party-count"></span></button>
         <button id="inventory-tab" type="button" aria-controls="inventory-view" aria-pressed="false">인벤토리</button>
       </nav>
 
       <section id="party-view" aria-labelledby="party-tab">
-        <h2>동료 목록</h2>
+        <div class="section-heading">
+          <h2>동료 목록</h2>
+          <button id="add-companion" type="button" class="small-button" hidden>동료 추가</button>
+        </div>
         <ul id="party-list" class="cards"></ul>
         <p id="party-empty" class="empty" hidden>등록된 동료가 없습니다.</p>
       </section>
 
       <section id="inventory-view" aria-labelledby="inventory-tab" hidden>
-        <label class="field" for="owner">소유자 <select id="owner"></select></label>
+        <div class="section-heading owner-heading">
+          <label class="field" for="owner">소유자 <select id="owner"></select></label>
+          <button id="add-item" type="button" class="small-button" hidden>아이템 추가</button>
+        </div>
         <ul id="item-list" class="cards"></ul>
         <p id="inventory-empty" class="empty" hidden>이 소유자의 아이템이 없습니다.</p>
       </section>
 
-      <section class="replay" aria-labelledby="replay-title">
+      <section id="replay" class="replay" aria-labelledby="replay-title">
         <h2 id="replay-title">시나리오 재생</h2>
         <label class="field" for="scenario">장면 <select id="scenario" disabled></select></label>
         <div class="replay-scene" aria-live="polite" aria-atomic="true">
@@ -49,6 +63,24 @@
           <button id="next-turn" type="button" disabled>다음 장면 <span aria-hidden="true">→</span></button>
         </div>
       </section>
+
+      <dialog id="edit-dialog" aria-labelledby="edit-title">
+        <form id="edit-form">
+          <h2 id="edit-title"></h2>
+          <label id="edit-name-field" class="field" for="edit-name">이름 <input id="edit-name" maxlength="80"></label>
+          <label id="edit-status-field" class="field" for="edit-status">상태 <select id="edit-status">
+            <option value="active">동행 중</option><option value="left">이탈</option>
+          </select></label>
+          <label id="edit-quantity-field" class="field" for="edit-quantity">수량 <input id="edit-quantity" type="number" inputmode="numeric" min="1" step="1"></label>
+          <label id="edit-owner-field" class="field" for="edit-owner">받는 소유자 <select id="edit-owner"></select></label>
+          <p id="edit-help" class="editor-note"></p>
+          <p id="edit-error" class="editor-error" role="alert"></p>
+          <div class="replay-actions">
+            <button id="edit-cancel" type="button">취소</button>
+            <button id="edit-submit" type="submit">저장</button>
+          </div>
+        </form>
+      </dialog>
     </main>
   </body>
 </html>

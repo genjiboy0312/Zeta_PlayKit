@@ -1,4 +1,6 @@
 import { buildDemoState } from './demo-state.js';
+import { createRoomEditor } from './room-editor.js';
+import { PLAYER, storageKey } from '../room-state.js';
 
 const get = (id) => document.getElementById(id);
 const scenarioSelect = get('scenario');
@@ -8,6 +10,11 @@ const nextButton = get('next-turn');
 const connection = get('connection');
 let demo;
 let turnIndex = 0;
+let roomId = null;
+let liveState;
+let roomError = '';
+let roomRead = 0;
+let preferDemo = false;
 
 function element(tag, className, text = '') {
   const node = document.createElement(tag);
@@ -16,12 +23,23 @@ function element(tag, className, text = '') {
   return node;
 }
 
-function card({ name, mark, tone = '' }) {
+function card({ name, mark, tone = '', actions = [] }) {
   const row = element('li', 'card');
   const icon = element('span', 'card-icon', name.slice(0, 1));
   icon.setAttribute('aria-hidden', 'true');
   const description = element('strong', 'card-description', name);
   row.append(icon, description, element('span', `card-mark ${tone}`, mark));
+  if (actions.length) {
+    const buttons = element('div', 'card-actions');
+    for (const [label, onClick] of actions) {
+      const button = element('button', 'small-button', label);
+      button.type = 'button';
+      button.setAttribute('aria-label', `${name} ${label}`);
+      button.addEventListener('click', onClick);
+      buttons.append(button);
+    }
+    row.append(buttons);
+  }
   return row;
 }
 
@@ -33,33 +51,107 @@ function showView(view) {
   }
 }
 
-function renderDemo() {
-  const state = buildDemoState(demo.turns.slice(0, turnIndex + 1));
-  const activeCount = state.companions.filter(({ active }) => active).length;
-  get('party-count').textContent = String(activeCount);
-  get('party-list').replaceChildren(...state.companions.map(({ name, active }) => card({
-    name,
-    mark: active ? '동행 중' : '이탈',
-    tone: active ? 'active' : 'inactive',
-  })));
-  get('party-empty').hidden = state.companions.length > 0;
-
-  const previousOwner = ownerSelect.value;
-  ownerSelect.replaceChildren(new Option('플레이어', 'player'), ...state.companions.map(({ name, active }) =>
-    new Option(active ? name : `${name} (이탈)`, name)));
-  if ([...ownerSelect.options].some(({ value }) => value === previousOwner)) ownerSelect.value = previousOwner;
-  const items = state.items.filter(({ owner }) => owner === ownerSelect.value);
-  get('item-list').replaceChildren(...items.map(({ name, quantity }) => card({
-    name,
-    mark: quantity === null ? '수량 미확인' : `${quantity}개`,
-  })));
-  get('inventory-empty').hidden = items.length > 0;
-
+function renderReplay() {
   get('turn-progress').textContent = `${turnIndex + 1} / ${demo.turns.length}`;
   get('turn-text').textContent = demo.turns[turnIndex].messages.at(-1).text;
   resetButton.disabled = turnIndex === 0;
   nextButton.disabled = turnIndex === demo.turns.length - 1;
 }
+
+function listOwners(state) {
+  return [{ value: PLAYER, label: '플레이어' }, ...state.companions.map(({ id, name, active }) => ({
+    value: id ?? name,
+    label: active ? name : `${name} (이탈)`,
+  }))];
+}
+
+function renderRecords(state, canEdit) {
+  get('party-count').textContent = state ? String(state.companions.filter(({ active }) => active).length) : '';
+  const companions = state?.companions ?? [];
+  get('party-list').replaceChildren(...companions.map((entry) => card({
+    name: entry.name,
+    mark: entry.active ? '동행 중' : '이탈',
+    tone: entry.active ? 'active' : 'inactive',
+    actions: canEdit ? [
+      ['수정', () => editor.open(roomId, 'companion.edit', { entry })],
+      ['삭제', () => editor.open(roomId, 'companion.delete', { entry })],
+    ] : [],
+  })));
+  get('party-empty').hidden = !state || companions.length > 0;
+
+  const owners = listOwners({ companions });
+  const previousOwner = ownerSelect.value;
+  ownerSelect.replaceChildren(...owners.map(({ label, value }) => new Option(label, value)));
+  if (owners.some(({ value }) => value === previousOwner)) ownerSelect.value = previousOwner;
+  const items = state?.items.filter((item) => (item.ownerId ?? item.owner) === ownerSelect.value) ?? [];
+  const destinations = owners.filter(({ value }) => value !== ownerSelect.value);
+  get('item-list').replaceChildren(...items.map((entry) => {
+    const actions = [];
+    if (canEdit) {
+      actions.push(['수정', () => editor.open(roomId, 'item.edit', { entry })]);
+      if (entry.quantity !== null) actions.push(['사용', () => editor.open(roomId, 'item.use', { entry })]);
+      if (destinations.length) actions.push(['이전', () => editor.open(roomId, 'item.move', { entry, owners: destinations })]);
+      actions.push(['삭제', () => editor.open(roomId, 'item.delete', { entry })]);
+    }
+    return card({ name: entry.name, mark: entry.quantity === null ? '수량 미확인' : `${entry.quantity}개`, actions });
+  }));
+  get('inventory-empty').hidden = !state || items.length > 0;
+}
+
+function renderData() {
+  const useLive = roomId !== null && !preferDemo;
+  const canEdit = useLive && !!liveState && !roomError;
+  const feedback = get('room-feedback');
+  get('mode-picker').hidden = roomId === null;
+  get('data-mode').value = useLive ? 'live' : 'demo';
+  get('data-badge').textContent = useLive ? '채팅방 데이터' : '더미 데이터';
+  get('replay').hidden = useLive;
+  get('add-companion').hidden = !canEdit;
+  get('add-item').hidden = !canEdit;
+  feedback.textContent = roomError || '채팅방 기록을 불러오는 중입니다.';
+  feedback.hidden = !useLive || (!!liveState && !roomError);
+  const demoState = demo && !useLive ? buildDemoState(demo.turns.slice(0, turnIndex + 1)) : undefined;
+  renderRecords(useLive ? liveState : demoState, canEdit);
+}
+
+async function requestStorage(type, targetRoom, action) {
+  const response = await chrome.runtime.sendMessage({ type, roomId: targetRoom, action });
+  if (!response?.ok) throw new Error(response?.error ?? '채팅방 저장소에 연결할 수 없습니다.');
+  return response;
+}
+
+async function restoreRoom(targetRoom) {
+  const read = ++roomRead;
+  try {
+    const response = await requestStorage('playkit:room-read', targetRoom);
+    if (read !== roomRead || roomId !== targetRoom) return;
+    liveState = response.state;
+    roomError = '';
+  } catch {
+    if (read !== roomRead || roomId !== targetRoom) return;
+    roomError = '기록을 불러오지 못했습니다. 패널을 다시 열어 주세요.';
+  }
+  if (!preferDemo) renderData();
+}
+
+function selectRoom(nextRoom) {
+  if (roomId === nextRoom) return;
+  editor.close();
+  roomId = nextRoom;
+  liveState = undefined;
+  roomError = '';
+  ownerSelect.value = PLAYER;
+  renderData();
+  if (roomId) restoreRoom(roomId);
+}
+
+const editor = createRoomEditor(async (targetRoom, action) => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const latest = await chrome.tabs.sendMessage(tab.id, { type: 'playkit:room' }, { frameId: 0 }).catch(() => null);
+  if (roomId !== targetRoom || latest?.roomId !== targetRoom) throw new Error('채팅방이 바뀌었습니다.');
+  await requestStorage('playkit:room-change', targetRoom, action);
+  if (roomId === targetRoom) await restoreRoom(targetRoom);
+});
 
 async function loadDemo() {
   const response = await fetch('../fixtures/scenarios.json');
@@ -72,18 +164,21 @@ async function loadDemo() {
     demo = scenarios.find(({ roomId }) => roomId === scenarioSelect.value);
     turnIndex = 0;
     ownerSelect.value = 'player';
-    renderDemo();
+    renderReplay();
+    renderData();
   });
-  ownerSelect.addEventListener('change', renderDemo);
   resetButton.addEventListener('click', () => {
     turnIndex = 0;
-    renderDemo();
+    renderReplay();
+    renderData();
   });
   nextButton.addEventListener('click', () => {
     turnIndex += 1;
-    renderDemo();
+    renderReplay();
+    renderData();
   });
-  renderDemo();
+  renderReplay();
+  renderData();
 }
 
 function showConnection(state, title, entries) {
@@ -101,11 +196,15 @@ function showConnection(state, title, entries) {
 
 async function probeRoom() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id === undefined) return;
+  if (tab?.id === undefined) {
+    selectRoom(null);
+    return;
+  }
 
   const readRoom = () => chrome.tabs.sendMessage(tab.id, { type: 'playkit:room' }, { frameId: 0 });
   const room = await readRoom();
   if (room?.status !== 'room') {
+    selectRoom(null);
     showConnection('idle', '제타 채팅방 대기 중', [['안내', '제타에서 플레이 중인 방을 열어 주세요.']]);
     return;
   }
@@ -118,6 +217,7 @@ async function probeRoom() {
     chrome.tabs.query({ active: true, currentWindow: true }),
   ]);
   if (activeTab?.id !== tab.id || current?.roomId !== room.roomId) return;
+  selectRoom(room.roomId);
 
   const details = [['채팅방', room.roomId]];
   if (scene?.status !== 'ready' || !current.hasScene) {
@@ -142,10 +242,15 @@ function startConnectionCheck() {
     return;
   }
 
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && roomId && Object.hasOwn(changes, storageKey(roomId))) restoreRoom(roomId);
+  });
+
   async function check() {
     try {
       await probeRoom();
     } catch {
+      selectRoom(null);
       showConnection('idle', '제타 채팅방 대기 중', [['안내', '제타에서 플레이 중인 방을 열거나 새로고침해 주세요.']]);
     } finally {
       setTimeout(check, 1250);
@@ -157,6 +262,15 @@ function startConnectionCheck() {
 
 get('party-tab').addEventListener('click', () => showView('party'));
 get('inventory-tab').addEventListener('click', () => showView('inventory'));
+get('data-mode').addEventListener('change', (event) => {
+  preferDemo = event.target.value === 'demo';
+  editor.close();
+  ownerSelect.value = PLAYER;
+  renderData();
+});
+ownerSelect.addEventListener('change', renderData);
+get('add-companion').addEventListener('click', () => editor.open(roomId, 'companion.add'));
+get('add-item').addEventListener('click', () => editor.open(roomId, 'item.add', { ownerId: ownerSelect.value }));
 loadDemo().catch(() => {
   get('turn-text').textContent = '더미 대화를 불러오지 못했습니다. 확장 프로그램을 다시 빌드해 주세요.';
 });
