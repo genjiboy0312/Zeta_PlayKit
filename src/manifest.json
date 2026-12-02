@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Zeta PlayKit",
+  "description": "제타 채팅과 함께 동료와 소지품을 확인하는 플레이 보조 패널",
+  "version": "0.1.0",
+  "minimum_chrome_version": "114",
+  "permissions": ["sidePanel"],
+  "action": { "default_title": "Zeta PlayKit 열기" },
+  "side_panel": { "default_path": "sidepanel/index.html" },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://zeta-ai.io/*"],
+      "js": ["zeta-room.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://frame.pingpong.ai/v1/index.html"],
+      "all_frames": true,
+      "js": ["zeta-scene.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
