@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Zeta PlayKit</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./index.js" type="module"></script>
+  </head>
+  <body>
+    <main class="panel">
+      <header class="masthead">
+        <span class="mark" aria-hidden="true"><span></span></span>
+        <h1>Zeta <strong>PlayKit</strong></h1>
+        <span class="badge">더미 데이터</span>
+      </header>
+
+      <details class="connection" id="connection" data-state="checking">
+        <summary id="connection-status">제타 채팅방 확인 중</summary>
+        <dl id="connection-details"></dl>
+      </details>
+
+      <nav class="views" aria-label="PlayKit 보기">
+        <button id="party-tab" type="button" aria-controls="party-view" aria-pressed="true">동료 <span id="party-count"></span></button>
+        <button id="inventory-tab" type="button" aria-controls="inventory-view" aria-pressed="false">인벤토리</button>
+      </nav>
+
+      <section id="party-view" aria-labelledby="party-tab">
+        <h2>동료 목록</h2>
+        <ul id="party-list" class="cards"></ul>
+        <p id="party-empty" class="empty" hidden>등록된 동료가 없습니다.</p>
+      </section>
+
+      <section id="inventory-view" aria-labelledby="inventory-tab" hidden>
+        <label class="field" for="owner">소유자 <select id="owner"></select></label>
+        <ul id="item-list" class="cards"></ul>
+        <p id="inventory-empty" class="empty" hidden>이 소유자의 아이템이 없습니다.</p>
+      </section>
+
+      <section class="replay" aria-labelledby="replay-title">
+        <h2 id="replay-title">시나리오 재생</h2>
+        <label class="field" for="scenario">장면 <select id="scenario" disabled></select></label>
+        <div class="replay-scene" aria-live="polite" aria-atomic="true">
+          <p id="turn-progress" class="progress"></p>
+          <p id="turn-text">더미 대화를 불러오는 중입니다.</p>
+        </div>
+        <div class="replay-actions">
+          <button id="reset-turns" type="button" disabled>처음으로</button>
+          <button id="next-turn" type="button" disabled>다음 장면 <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
